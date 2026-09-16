@@ -73,9 +73,7 @@ public class FinanceiroService {
 
     private void atualizarDados(Faturamento faturamento, FaturamentoRequest request) {
         ZonedDateTime agora = ZonedDateTime.now(clock).withZoneSameInstant(FUSO_HORARIO);
-        LocalTime horario = request.horario() == null
-                ? agora.toLocalTime().withSecond(0).withNano(0)
-                : request.horario();
+        LocalTime horario = request.horario() == null ? LocalTime.MIDNIGHT : request.horario();
         if (LocalDateTime.of(request.data(), horario).isAfter(agora.toLocalDateTime())) {
             throw new BusinessException("A data e o horário do faturamento não podem estar no futuro");
         }

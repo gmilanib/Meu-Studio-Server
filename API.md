@@ -479,7 +479,7 @@ Registra uma receita já realizada pelo studio. Exige selecionar um procedimento
 | Campo | Tipo | Regras |
 |---|---|---|
 | `data` | `string` | Obrigatória; formato `YYYY-MM-DD`; não pode ser futura |
-| `horario` | `string` ou `null` | Formato `HH:mm`; quando omitido, assume o horário atual de `America/Sao_Paulo`; combinado à data, não pode representar um instante futuro |
+| `horario` | `string` ou `null` | Opcional; formato `HH:mm`; vazio (`""`), `null` ou omitido é persistido como `00:00`; combinado à data, não pode representar um instante futuro |
 | `cliente` | `string` | Obrigatório; máximo de 120 caracteres |
 | `clienteId` | `number` ou `null` | Opcional; quando informado, deve identificar um cliente existente |
 | `procedimentoId` | `string (UUID)` | Obrigatório; deve identificar um procedimento ativo |
@@ -655,7 +655,7 @@ PUT /financeiro/faturamentos/{id}
 X-XSRF-TOKEN: valor-do-token
 ```
 
-Usa o mesmo corpo e as mesmas validações da criação. Todos os campos podem ser alterados. Enviar `clienteId: null` remove o vínculo e preserva `cliente` como texto livre. Retorna `200 OK` com o lançamento atualizado; retorna `404 Not Found` para lançamento, cliente ou procedimento inexistente.
+Usa o mesmo corpo e as mesmas validações da criação. Todos os campos podem ser alterados. Horário vazio, `null` ou omitido atualiza o lançamento para `00:00`. Enviar `clienteId: null` remove o vínculo e preserva `cliente` como texto livre. Retorna `200 OK` com o lançamento atualizado; retorna `404 Not Found` para lançamento, cliente ou procedimento inexistente.
 
 ### Excluir faturamento
 

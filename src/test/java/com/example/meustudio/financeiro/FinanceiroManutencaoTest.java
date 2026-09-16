@@ -112,7 +112,7 @@ class FinanceiroManutencaoTest {
     }
 
     @Test
-    void assumeHorarioAtualDeSaoPauloQuandoNaoInformado() {
+    void assumeMeiaNoiteQuandoHorarioNaoInformado() {
         var faturamentos = mock(FinanceiroRepository.class);
         var procedimentos = mock(ProcedimentoService.class);
         var procedimento = procedimento();
@@ -124,7 +124,7 @@ class FinanceiroManutencaoTest {
         var resposta = service.criar(new FaturamentoRequest(LocalDate.of(2026, 9, 14), null,
                 "Maria", null, procedimento.getId(), new BigDecimal("150.00"), "PIX"));
 
-        assertEquals(LocalTime.of(18, 37), resposta.horario());
+        assertEquals(LocalTime.MIDNIGHT, resposta.horario());
     }
 
     @Test

@@ -134,11 +134,26 @@ class ProcedimentoApiTest {
     void devePreservarNomeEValorHistoricosEExigirProcedimentoAtivo() throws Exception {
         String nome = "Historico " + UUID.randomUUID();
         String id = criar(nome).get("id").asString();
-        String body = "{\"data\":\"" + LocalDate.now() + "\",\"cliente\":\"Maria\",\"procedimentoId\":\"" + id + "\",\"valor\":125.50,\"meioDePagamento\":\"PIX\"}";
+        String body = "{\"data\":\"" + LocalDate.now().minusDays(1) + "\",\"cliente\":\"Maria\",\"procedimentoId\":\"" + id + "\",\"valor\":125.50,\"meioDePagamento\":\"PIX\"}";
         var faturamento = mvc.perform(post("/financeiro/lancar").with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.valor").value(125.50)).andExpect(jsonPath("$.procedimento").value(nome))
+                .andExpect(jsonPath("$.horario").value("00:00"))
                 .andReturn().getResponse().getContentAsString();
         String fatId = mapper.readTree(faturamento).get("id").asString();
+        for (String horarioVazio : new String[]{"\"horario\":null,", "\"horario\":\"\","}) {
+            mvc.perform(post("/financeiro/lancar").with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(body.replaceFirst("\\{", "{" + horarioVazio)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.horario").value("00:00"));
+        }
+        mvc.perform(post("/financeiro/lancar").with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body.replaceFirst("\\{", "{\"horario\":\"18:45\",")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.horario").value("18:45"));
+        mvc.perform(put("/financeiro/faturamentos/" + fatId).with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body.replaceFirst("\\{", "{\"horario\":\"\",")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.horario").value("00:00"));
+        mvc.perform(post("/financeiro/lancar").with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body.replaceFirst("\\{", "{\"horario\":\"25:00\",")))
+                .andExpect(status().isBadRequest());
         mvc.perform(put("/procedimentos/" + id).with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(dados("Alterado " + UUID.randomUUID()).replace("150.00", "300.00"))).andExpect(status().isOk());
         mvc.perform(put("/procedimentos/" + id + "/status").with(user("teste")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}"))
