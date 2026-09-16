@@ -58,7 +58,8 @@ public class SecurityConfig {
                                                 .requestMatchers("/auth/login").permitAll()
                                                 .requestMatchers(HttpMethod.POST, "/auth/CreateUser")
                                                 .hasRole("ADMIN")
-                                                .requestMatchers("/clientes/**", "/financeiro/**", "/procedimentos/**")
+                                                .requestMatchers("/financeiro/**").authenticated()
+                                                .requestMatchers("/clientes/**", "/procedimentos/**")
                                                 .hasAnyRole("ADMIN", "USER")
                                                 .anyRequest().authenticated());
 

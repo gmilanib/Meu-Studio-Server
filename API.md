@@ -149,10 +149,15 @@ export async function login(dados: LoginRequest): Promise<void> {
 | `POST` | `/clientes` | `ADMIN` ou `USER` |
 | `PUT` | `/clientes/{id}` | `ADMIN` ou `USER` |
 | `DELETE` | `/clientes/{id}` | `ADMIN` ou `USER` |
-| `POST` | `/financeiro/lancar` | `ADMIN` ou `USER` |
-| `GET` | `/financeiro/faturamentos` | `ADMIN` ou `USER` |
-| `PUT` | `/financeiro/faturamentos/{id}` | `ADMIN` ou `USER` |
-| `DELETE` | `/financeiro/faturamentos/{id}` | `ADMIN` ou `USER` |
+| `POST` | `/financeiro/lancar` | Qualquer usuário autenticado |
+| `GET` | `/financeiro/faturamentos` | Qualquer usuário autenticado |
+| `PUT` | `/financeiro/faturamentos/{id}` | Qualquer usuário autenticado |
+| `DELETE` | `/financeiro/faturamentos/{id}` | Qualquer usuário autenticado |
+| `POST/GET` | `/financeiro/despesas` | Qualquer usuário autenticado |
+| `PUT/DELETE` | `/financeiro/despesas/{id}` | Qualquer usuário autenticado |
+| `PUT/DELETE` | `/financeiro/despesas/{id}/pagamento` | Qualquer usuário autenticado |
+| `PUT/DELETE` | `/financeiro/despesas/{id}/cancelamento` | Qualquer usuário autenticado |
+| `GET` | `/financeiro/relatorio/resultado` | Qualquer usuário autenticado |
 
 ## Autenticação
 
@@ -665,6 +670,134 @@ X-XSRF-TOKEN: valor-do-token
 ```
 
 Exclui definitivamente o lançamento e retorna `204 No Content`. Retorna `404 Not Found` quando o lançamento não existe.
+
+## Despesas
+
+Todos os endpoints financeiros aceitam qualquer sessão autenticada, independentemente do papel. Operações mutáveis exigem CSRF.
+
+### Estrutura e cadastro
+
+```http
+POST /financeiro/despesas
+X-XSRF-TOKEN: valor-do-token
+```
+
+```json
+{
+  "descricao": "Conta de energia",
+  "categoria": "Utilidades",
+  "tipo": "FIXA",
+  "situacao": "PAGA",
+  "valorPrevisto": 245.90,
+  "vencimento": "2026-09-10",
+  "dataPagamento": "2026-09-11",
+  "valorPago": 250.00,
+  "meioDePagamento": "PIX",
+  "fornecedor": "Concessionária",
+  "observacoes": "Valor ajustado"
+}
+```
+
+- `descricao` é obrigatória, até 160 caracteres.
+- `categoria` é texto livre obrigatório, até 80 caracteres.
+- `tipo` aceita `FIXA` ou `VARIAVEL`.
+- `situacao` de entrada aceita `PENDENTE`, `PAGA` ou `CANCELADA`. `VENCIDA` é calculada e rejeitada na entrada.
+- `valorPrevisto` deve ser positivo, com até duas casas decimais.
+- `vencimento` é obrigatório e pode ser passado, presente ou futuro.
+- Uma despesa `PAGA` exige `dataPagamento`, `valorPago` positivo e `meioDePagamento` até 30 caracteres.
+- Estados não pagos não podem conter dados de pagamento.
+- `fornecedor` e `observacoes` são opcionais, com limites 120 e 1000.
+
+Retorna `201 Created` com a estrutura cadastrada. Na resposta, uma pendente com vencimento anterior ao dia atual é apresentada como `VENCIDA`.
+
+### Consultar despesas
+
+```http
+GET /financeiro/despesas?page=0&size=50&categoria=util&situacao=VENCIDA&dataInicio=2026-09-01&dataFim=2026-09-30
+```
+
+Filtros opcionais, combinados com **E**:
+
+| Parâmetro | Regra |
+|---|---|
+| `descricao` | Trecho sem distinguir caixa |
+| `categoria` | Trecho sem distinguir caixa |
+| `tipo` | `FIXA` ou `VARIAVEL` |
+| `situacao` | `PENDENTE`, `VENCIDA`, `PAGA` ou `CANCELADA` |
+| `fornecedor` | Trecho sem distinguir caixa |
+| `meioDePagamento` | Trecho sem distinguir caixa |
+| `data` | Data efetiva exata |
+| `dataInicio`, `dataFim` | Intervalo efetivo inclusivo |
+| `page` | Página iniciada em zero |
+| `size` | De 1 a 50 |
+
+Data efetiva é a data do pagamento para paga; nos demais estados é o vencimento. `data` não pode ser combinada com o intervalo. A resposta é `{content, page, size, totalElements, totalPages}`.
+
+### Editar e excluir
+
+```http
+PUT /financeiro/despesas/{id}
+DELETE /financeiro/despesas/{id}
+```
+
+O `PUT` usa o mesmo corpo e validações do cadastro e retorna `200 OK`. O `DELETE` é definitivo e retorna `204 No Content`. ID inexistente retorna `404`.
+
+### Registrar e desfazer pagamento
+
+```http
+PUT /financeiro/despesas/{id}/pagamento
+```
+
+```json
+{
+  "dataPagamento": "2026-09-11",
+  "valorPago": 250.00,
+  "meioDePagamento": "PIX"
+}
+```
+
+Registra o pagamento e retorna a despesa `PAGA`. Para desfazer:
+
+```http
+DELETE /financeiro/despesas/{id}/pagamento
+```
+
+O desfazimento limpa todos os campos de pagamento e retorna a despesa pendente, que pode aparecer como `VENCIDA`.
+
+### Cancelar e restaurar
+
+```http
+PUT /financeiro/despesas/{id}/cancelamento
+DELETE /financeiro/despesas/{id}/cancelamento
+```
+
+Cancelar limpa eventual pagamento e retorna `CANCELADA`. Restaurar retorna ao estado persistido `PENDENTE`, com vencimento visual recalculado.
+
+## Resultado financeiro
+
+```http
+GET /financeiro/relatorio/resultado?dataInicio=2026-09-01&dataFim=2026-09-30&agrupamento=DIARIO
+```
+
+Aceita `data` ou `dataInicio`/`dataFim`, nunca ambos. `agrupamento` é obrigatório e aceita `DIARIO` ou `MENSAL`. O cálculo inclui todos os faturamentos do período e somente despesas `PAGA`, pela data de pagamento.
+
+```json
+{
+  "faturamentoTotal": 1000.00,
+  "despesaTotal": 350.00,
+  "saldo": 650.00,
+  "pontos": [
+    {
+      "periodo": "2026-09-01",
+      "faturamento": 1000.00,
+      "despesas": 350.00,
+      "saldo": 650.00
+    }
+  ]
+}
+```
+
+No agrupamento mensal, `periodo` usa `YYYY-MM`. O saldo de cada ponto e o total são faturamento menos despesas pagas.
 
 ---
 
