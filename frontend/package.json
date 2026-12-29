@@ -1,0 +1,35 @@
+{
+  "name": "meu-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router-dom": "^7",
+    "lucide-react": "^0.577.0",
+    "@tanstack/react-query": "^5",
+    "react-hook-form": "^7",
+    "zod": "^4",
+    "recharts": "^3",
+    "@fontsource-variable/inter": "^5",
+    "@fontsource-variable/playfair-display": "^5",
+    "@radix-ui/react-slot": "^1",
+    "class-variance-authority": "^0.7.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.9",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "^7",
+    "@vitejs/plugin-react": "^5",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4",
+    "@playwright/test": "^1.56",
+    "prettier": "^3"
+  }
+}

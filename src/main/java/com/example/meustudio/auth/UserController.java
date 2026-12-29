@@ -42,6 +42,14 @@ public class UserController {
     // return ResponseEntity.status(HttpStatus.CREATED).body(response);
     // }
 
+    public record SessionResponse(String username, String role) {}
+
+    @GetMapping("/me")
+    public SessionResponse currentUser(org.springframework.security.core.Authentication authentication) {
+        String role = authentication.getAuthorities().iterator().next().getAuthority();
+        return new SessionResponse(authentication.getName(), role.replaceFirst("^ROLE_", ""));
+    }
+
     @GetMapping("/csrf")
     public CsrfToken getCsrf(CsrfToken token) {
         return token;

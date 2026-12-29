@@ -34,3 +34,10 @@ build/
 
 .env
 .git
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+google-client.json
+google-link-*.json
+client_secret_*.json
