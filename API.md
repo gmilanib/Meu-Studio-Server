@@ -143,6 +143,8 @@ export async function login(dados: LoginRequest): Promise<void> {
 |---|---|---|
 | `GET` | `/auth/csrf` | Público |
 | `POST` | `/auth/login` | Público, com CSRF |
+| `GET` | `/auth/me` | Autenticado |
+| `POST` | `/auth/logout` | Com CSRF |
 | `POST` | `/auth/CreateUser` | Somente `ADMIN` |
 | `GET` | `/clientes` | `ADMIN` ou `USER` |
 | `GET` | `/clientes/{id}` | `ADMIN` ou `USER` |
@@ -160,6 +162,12 @@ export async function login(dados: LoginRequest): Promise<void> {
 | `GET` | `/financeiro/relatorio/resultado` | Qualquer usuário autenticado |
 
 ## Autenticação
+
+### Sessão atual e saída
+
+`GET /auth/me` exige sessão. Retorna `200` com `{"username":"maria","role":"USER"}` ou `403` sem autenticação. O perfil pode ser `ADMIN` ou `USER`.
+
+`POST /auth/logout` não recebe corpo. Envie o cookie e o header CSRF. Invalida a sessão e retorna `204`. Token ausente ou inválido retorna `403`. Obtenha outro token antes do próximo login.
 
 ### Obter token CSRF
 
@@ -855,7 +863,7 @@ O formato do corpo dessas respostas não deve ser usado pelo frontend como contr
 - Não armazene `JSESSIONID` no `localStorage`; o navegador gerencia esse cookie automaticamente.
 - Ao receber `401` no login, informe que o usuário ou a senha são inválidos.
 - Ao receber `403`, verifique a sessão, a permissão do usuário e a presença do CSRF. Se a sessão não for mais válida, redirecione para o login.
-- O backend ainda não possui endpoint de logout nem endpoint para consultar a sessão/usuário atual.
+- Consulte a sessão com `GET /auth/me` e encerre com `POST /auth/logout`.
 - O backend permite criar, consultar, editar e excluir faturamentos.
 
 
@@ -890,3 +898,27 @@ A resposta de cadastro contém `id` (UUID), os cinco campos acima e `ativo` (boo
 Erros: 400 para dados inválidos, nome duplicado, paginação inválida ou lançamento com procedimento inativo; 404 para ID inexistente; 403 para sessão ausente ou CSRF ausente/inválido. Mensagens usam `mensagem` e validações de campos incluem `erros`, conforme o padrão da API.
 
 **Entrega coordenada:** publicar backend e frontend juntos, pois `POST /financeiro/lancar` passou a exigir `procedimentoId`. Atualizar sessões abertas antes de lançar receitas e cadastrar pelo menos um procedimento ativo. A migração V8 é aditiva; faturamentos antigos mantêm texto e valor, com `procedimento_id` nulo. Alterar nome/preço/situação não reescreve histórico.
+
+## Google Agenda individual
+
+Todas as rotas abaixo exigem sessão de `USER` ou `ADMIN` e operam apenas sobre o login autenticado. Os métodos de escrita exigem CSRF. O backend identifica o dono da conexão pelo UUID do usuário, sem aceitar um dono indicado pelo cliente.
+
+| Método e rota | Entrada e resposta |
+|---|---|
+| GET /agenda/google | 200 com `{"pronto":true,"agenda":null,"escolhendo":false,"opcoes":[]}`. As opções incluem id e summary de agendas secundárias editáveis após o login Google. |
+| POST /agenda/google/conectar | Sem corpo. 200 com `{"url":"https://accounts.google.com/..."}`. Abra na mesma janela. |
+| GET /agenda/google/callback | Retorno do Google com state e code. Redireciona para /app/agenda ou /app/agenda?google=erro. Estado válido por 10 minutos, uso único. |
+| POST /agenda/google/selecionar | `{"id":"id da agenda"}` entre as opções autorizadas. 204. |
+| DELETE /agenda/google | Desconecta a conta do Studio sem excluir eventos. 204. |
+| GET /agenda?inicio=2026-12-28 | 200 com `{"configurada":true,"eventos":[]}` para sete dias desde o início informado, fuso America/Sao_Paulo. |
+| POST /agenda | 201 com o evento. Envie uma chave UUID exclusiva por criação, mantida em novas tentativas. |
+| PUT /agenda/{id} | 200 com evento atualizado. Envie a versão recebida na consulta. |
+| DELETE /agenda/{id}?versao=... | Informe o ETag original com aspas codificadas na URL. 204. |
+
+Exemplo de criação
+
+```json
+{"titulo":"Atendimento","inicio":"2026-12-29T10:00","fim":"2026-12-29T11:00","chave":"8f17c602-37fa-4d77-bc49-bc1ac4cb3aa7"}
+```
+
+A edição substitui `chave` por `versao`. O evento retornado inclui `id`, `titulo`, `inicio`, `fim`, `versao`, `diaInteiro` e `recorrente`. O título é obrigatório e tem até 300 caracteres. O término deve ser posterior ao início. Erros incluem 400 para dados inválidos ou seleção expirada, 403 para sessão ou CSRF inválidos, 404 para recurso indisponível, 409 para alteração concorrente ou ausência de conexão e 502/503 para problemas no Google ou configuração.

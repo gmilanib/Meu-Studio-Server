@@ -51,15 +51,18 @@ public class SecurityConfig {
                                 .securityContext(securityContext -> securityContext
                                                 .securityContextRepository(securityContextRepository))
 
+                                .logout(logout -> logout.logoutUrl("/auth/logout")
+                                                .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
                                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository))
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                                                .requestMatchers(HttpMethod.GET, "/", "/app", "/app/**", "/index.html", "/assets/**").permitAll()
                                                 .requestMatchers("/auth/csrf").permitAll()
                                                 .requestMatchers("/auth/login").permitAll()
                                                 .requestMatchers(HttpMethod.POST, "/auth/CreateUser")
                                                 .hasRole("ADMIN")
                                                 .requestMatchers("/financeiro/**").authenticated()
-                                                .requestMatchers("/clientes/**", "/procedimentos/**")
+                                                .requestMatchers("/clientes/**", "/procedimentos/**", "/agenda/**")
                                                 .hasAnyRole("ADMIN", "USER")
                                                 .anyRequest().authenticated());
 
